@@ -9,21 +9,26 @@ on:
         required: true
         default: 'Release'
         type: choice
-        options:
-          - Debug
-          - Release
-          - RelWithDebInfo
-          - MinSizeRel
+        options: [Debug, Release, RelWithDebInfo, MinSizeRel]
       build_deb:
-        description: '是否额外生成 .deb（要求 build_type=Release）'
+        description: '是否额外生成 .deb（要求 Release）'
         required: true
         default: false
         type: boolean
 
 jobs:
   build:
-    name: Ubuntu Build
-    runs-on: ubuntu-22.04
+    name: Build on ${{ matrix.arch }}
+    # 使用矩阵选择不同的 Runner，fail-fast: false 保证一个架构挂了，另一个继续跑完
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: x86_64
+            runner: ubuntu-22.04
+          - arch: arm64
+            runner: ubuntu-22.04-arm
 
     steps:
       - name: 检出代码（含子模块）
@@ -32,17 +37,17 @@ jobs:
           submodules: recursive
           fetch-depth: 0
 
-      # --- 缓存 ccache（放前面准备好目录） ---
+      # --- 缓存 ccache（按架构隔离，防止错乱） ---
       - name: 缓存 ccache
         uses: actions/cache@v4
         with:
           path: ~/.cache/ccache
-          key: ccache-${{ runner.os }}-${{ inputs.build_type }}-${{ hashFiles('**/CMakeLists.txt', '**/*.cmake', 'src/**/*.cpp', 'src/**/*.h') }}
+          # 在 Key 中强制加入 matrix.arch 隔离
+          key: ccache-${{ matrix.arch }}-${{ inputs.build_type }}-${{ hashFiles('**/CMakeLists.txt', 'src/**/*.cpp', 'src/**/*.h') }}
           restore-keys: |
-            ccache-${{ runner.os }}-${{ inputs.build_type }}-
-            ccache-${{ runner.os }}-
+            ccache-${{ matrix.arch }}-${{ inputs.build_type }}-
 
-      # --- 缓存 noson 安装结果 ---
+      # --- 缓存 noson 安装结果（按架构隔离） ---
       - name: 缓存 noson
         id: noson-cache
         uses: actions/cache@v4
@@ -51,9 +56,9 @@ jobs:
             /usr/local/lib/libnoson*
             /usr/local/include/noson
             /usr/local/lib/pkgconfig/noson.pc
-          key: noson-${{ runner.os }}-ubuntu22.04-cmake-v1
+          key: noson-${{ matrix.arch }}-cmake-v1
 
-      # --- 安装系统依赖 ---
+      # --- 安装系统依赖（按架构隔离） ---
       - name: 安装系统依赖（带缓存）
         uses: awalsh128/cache-apt-pkgs-action@v2.0.0
         with:
@@ -64,9 +69,10 @@ jobs:
             libasound2-dev zlib1g-dev libtag1-dev libglfw3-dev libdbus-1-dev
             libxml2-dev libtinyxml2-dev libflac-dev libvorbis-dev
             libsndfile1-dev libicu-dev libxslt1-dev libpulse-dev
-          version: 1.0
+          # 在 version 中强制加入 matrix.arch 隔离
+          version: 1.0-${{ matrix.arch }}
             
-      # --- 构建并安装 GLFW 3.4 (必须关闭 Wayland) ---
+      # --- 构建并安装 GLFW 3.4 (纯 X11 版本) ---
       - name: 构建并安装 GLFW 3.4
         run: |
           git clone --depth 1 -b 3.4 https://github.com/glfw/glfw.git /tmp/glfw-src
@@ -115,19 +121,20 @@ jobs:
           cd build
           cmake --build . --target deb
 
-      # --- 上传可执行文件 ---
+      # --- 上传可执行文件（带上架构名） ---
       - name: 上传可执行文件
         uses: actions/upload-artifact@v4
         with:
-          name: Vacuum_Music_Player_${{ inputs.build_type }}
+          # 产物名区分架构：e.g. Vacuum_Music_Player_arm64_Release
+          name: Vacuum_Music_Player_${{ matrix.arch }}_${{ inputs.build_type }}
           path: build/bin/Vacuum_Music_Player_CMAKE
           if-no-files-found: error
 
-      # --- 上传 .deb 安装包（直接通配符全目录搜） ---
+      # --- 上传 .deb 安装包（带上架构名） ---
       - name: 上传 .deb 安装包
         if: ${{ inputs.build_deb == true }}
         uses: actions/upload-artifact@v4
         with:
-          name: vacuum-music-player-deb
+          name: vacuum-music-player-deb-${{ matrix.arch }}
           path: '**/*.deb'
           if-no-files-found: error
