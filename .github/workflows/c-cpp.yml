@@ -44,18 +44,17 @@ jobs:
             libasound2-dev zlib1g-dev \
             libtag1-dev libglfw3-dev libdbus-1-dev
 
-      - name: 构建并安装 noson（装到 /usr/local，匹配 CMakeLists）
+      - name: 构建并安装 noson
+        if: steps.noson-cache.outputs.cache-hit != 'true'
         run: |
-          sudo apt-get install -y \
-            libxml2-dev libtinyxml2-dev libflac-dev libvorbis-dev \
-            libsndfile1-dev libicu-dev libxslt1-dev
           git clone --depth 1 https://github.com/janbar/noson.git /tmp/noson-src
           cd /tmp/noson-src
-          [ -f ./configure ] || autoreconf -fi
-          ./configure --prefix=/usr/local
+          mkdir build && cd build
+          cmake -DCMAKE_BUILD_TYPE=Release \
+                -DCMAKE_INSTALL_PREFIX=/usr/local \
+                ..
           make -j"$(nproc)"
           sudo make install
-          sudo ldconfig
 
       - name: 配置 CMake
         run: |
