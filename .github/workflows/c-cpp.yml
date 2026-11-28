@@ -109,13 +109,35 @@ jobs:
         run: cmake --build build -j"$(nproc)"
 
       # --- 输出产物 ---
+            # --- 编译 ---
+      - name: 编译
+        run: cmake --build build -j"$(nproc)"
+
+      # ==========================================
+      # 🔍 强力 Debug：直接暴力显示所有文件！
+      # ==========================================
+      - name: 打印所有编译产物
+        run: |
+          echo "=========================================="
+          echo "         寻找可执行文件所在位置"
+          echo "=========================================="
+          # 在整个工作目录下查找名为 Vacuum_Music_Player_CMAKE 的文件
+          find . -name "Vacuum_Music_Player_CMAKE*"
+          
+          echo ""
+          echo "=========================================="
+          echo "         打印 build 目录完整结构"
+          echo "=========================================="
+          ls -R build
+
+      # --- 上传可执行文件 ---
       - name: 上传可执行文件
         uses: actions/upload-artifact@v4
         with:
           name: Vacuum_Music_Player_${{ inputs.build_type }}
-          # 改为 build/src/ 目录
-          path: build/src/Vacuum_Music_Player_CMAKE
-          if-no-files-found: error
+          # 暂时把 error 改成 warn，这样即使没找到也不会中断，方便你看日志
+          path: '**/Vacuum_Music_Player_CMAKE*'
+          if-no-files-found: warn
 
       - name: 上传 .deb 安装包
         if: ${{ inputs.build_deb == true }}
