@@ -253,9 +253,11 @@ if(BUILD_DEB)
     # 1. 安装可执行文件（只写这一次即可）
     install(TARGETS Vacuum_Music_Player_CMAKE RUNTIME DESTINATION bin)
 
-    # 2. 安装 desktop 快捷方式
-    install(FILES ${CMAKE_CURRENT_SOURCE_DIR}/vacuum_music_player.desktop
-            DESTINATION share/applications)
+    # 2. 安装 desktop 快捷方式（加个保护判断）
+    if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/vacuum_music_player.desktop")
+        install(FILES ${CMAKE_CURRENT_SOURCE_DIR}/vacuum_music_player.desktop
+                DESTINATION share/applications)
+    endif()
 
     # 3. 安装图标文件
     if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/vacuum_music_player.png")
