@@ -1,0 +1,9 @@
+[Desktop Entry]
+Version=1.0
+Type=Application
+Name=Vacuum Music Player
+Comment=A simple music player
+Exec=Vacuum_Music_Player_CMAKE
+Icon=vacuum_music_player
+Terminal=false
+Categories=AudioVideo;Audio;Player;
