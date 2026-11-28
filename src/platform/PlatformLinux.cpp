@@ -1174,4 +1174,10 @@ uint64_t GetTickCount64() {
         std::chrono::steady_clock::now().time_since_epoch()).count();
 }
 
+//计划中实现
+
+RECT GetMonitorWorkAreaPlat(HWND hWnd) { return GetWorkAreaPlat(); };
+
+RECT GetMonitorWorkAreaFromPoint(POINT) { return GetWorkAreaPlat(); }
+
 #endif // PLATFORM_LINUX

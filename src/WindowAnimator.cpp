@@ -27,10 +27,17 @@ void WindowAnimator::Reset() {
 
 void WindowAnimator::UpdateSide() {
     RECT rc = GetWindowRectPlat(m_hwnd);
-    int screenWidth = GetScreenWidth();
-    int centerX = rc.left + (rc.right - rc.left) / 2;
-    m_side = (centerX < screenWidth / 2) ? 0 : 1;
-    m_displayX = (m_side == 0) ? 0 : screenWidth - (rc.right - rc.left);
+    RECT work = GetMonitorWorkAreaPlat(m_hwnd);   // ★ 当前显示器
+
+    int winW = rc.right - rc.left;
+    int workW = work.right - work.left;
+    int centerX = rc.left + winW / 2;
+    int workMid = work.left + workW / 2;
+
+    m_side = (centerX < workMid) ? 0 : 1;
+
+    // ★ 绝对坐标：副屏在左边时 work.left = -1920
+    m_displayX = (m_side == 0) ? work.left : (work.right - winW);
     m_displayY = rc.top;
 }
 
@@ -49,8 +56,15 @@ void WindowAnimator::HideShow(bool hide) {
     if (hide) {
         targetAlpha = 0;
         if (g_enableSnapToEdge.Get()) {
-            if (m_side == 0) { target.left = -winW; target.right = 0; }
-            else { target.left = GetScreenWidth(); target.right = GetScreenWidth() + winW; }
+            RECT work = GetMonitorWorkAreaPlat(m_hwnd);   // ★ 当前显示器
+            if (m_side == 0) {
+                target.left = work.left - winW;
+                target.right = work.left;
+            }
+            else {
+                target.left = work.right;
+                target.right = work.right + winW;
+            }
             m_animTargetW = winW;
             m_animTargetH = winH;
         }
@@ -108,15 +122,27 @@ void WindowAnimator::SnapToEdge() {
     if (!g_enableSnapToEdge.Get()) return;
 
     RECT rc = GetWindowRectPlat(m_hwnd);
+    RECT work = GetMonitorWorkAreaPlat(m_hwnd);
+
     int winW = rc.right - rc.left;
     int winH = rc.bottom - rc.top;
-    int screenW = GetScreenWidth();
-
     int centerX = rc.left + winW / 2;
+    int workMid = work.left + (work.right - work.left) / 2;
+
+    // ── X 方向：吸左/右 ──
     int targetX, targetSide;
-    if (centerX < screenW / 2) { targetX = 0; targetSide = 0; }
-    else { targetX = screenW - winW; targetSide = 1; }
+    if (centerX < workMid) { targetX = work.left;         targetSide = 0; }
+    else { targetX = work.right - winW; targetSide = 1; }
+
+    // ── ★ Y 方向：靠近（含超出）上/下边缘才吸，否则保持 ──
     int targetY = rc.top;
+    if (rc.top <= work.top + g_snapThreshold) {
+        targetY = work.top;                       // 靠近或超出顶部 → 吸顶
+    }
+    else if (rc.top + winH >= work.bottom - g_snapThreshold) {
+        targetY = work.bottom - winH;             // 靠近或超出底部 → 吸底
+    }
+    // 否则 targetY = rc.top（保持原位置）
 
     if (rc.left == targetX && rc.top == targetY) { UpdateSide(); return; }
 
@@ -132,7 +158,7 @@ void WindowAnimator::SnapToEdge() {
     m_animStartH = m_animTargetH = winH;
 
     m_displayX = targetX;
-    m_displayY = targetY;
+    m_displayY = targetY;       // ★ 同步 Y，避免下次隐藏/显示用旧值
     m_side = targetSide;
 
     if (m_animTimer) StopWindowTimer(m_hwnd, m_animTimer);
@@ -193,16 +219,33 @@ void WindowAnimator::UpdateDrag(POINT mousePos) {
     int newX = m_windowStartPos.x + dx;
     int newY = m_windowStartPos.y + dy;
 
-    RECT work = GetWorkAreaPlat();
     RECT rc = GetWindowRectPlat(m_hwnd);
     int winW = rc.right - rc.left;
     int winH = rc.bottom - rc.top;
 
+    // 用窗口中心判断"目标显示器"
+    POINT center = { newX + winW / 2, newY + winH / 2 };
+    RECT work = GetMonitorWorkAreaFromPoint(center);
+
     if (g_enableSnapToEdge.Get()) {
-        if (newX <= work.left + g_snapThreshold)               newX = work.left;
-        else if (newX + winW >= work.right - g_snapThreshold)   newX = work.right - winW;
-        if (newY <= work.top + g_snapThreshold)                 newY = work.top;
-        else if (newY + winH >= work.bottom - g_snapThreshold)  newY = work.bottom - winH;
+        // ★ 关键：窗口"完全在当前屏内"时，才吸附
+        //   一旦跨出（哪怕 1px）= 用户在跨屏 → 自由跟
+        bool fullyInsideX = (newX >= work.left) && (newX + winW <= work.right);
+        bool fullyInsideY = (newY >= work.top) && (newY + winH <= work.bottom);
+
+        if (fullyInsideX) {
+            // 靠近就吸（内外都吸，因为已保证"未跨出"）
+            if (newX - work.left <= g_snapThreshold)
+                newX = work.left;
+            else if (work.right - (newX + winW) <= g_snapThreshold)
+                newX = work.right - winW;
+        }
+        if (fullyInsideY) {
+            if (newY - work.top <= g_snapThreshold)
+                newY = work.top;
+            else if (work.bottom - (newY + winH) <= g_snapThreshold)
+                newY = work.bottom - winH;
+        }
     }
 
     MoveWindowPlat(m_hwnd, newX, newY);

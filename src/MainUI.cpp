@@ -284,6 +284,14 @@ namespace MainUI {
             ImGuiWindowFlags_NoBringToFrontOnFocus
         );
 
+        float dpiScale = io.DisplayFramebufferScale.x;
+#if PLATFORM_WINDOWS
+        // 如果 DisplayFramebufferScale 恒为 1，用 Windows API 拿
+        if (dpiScale <= 0.1f) {
+            UINT dpi = GetDpiForWindow(g_hWnd);
+            dpiScale = dpi / 96.0f;
+        }
+#endif
 
 
         // 获取主窗口大小
@@ -381,8 +389,9 @@ namespace MainUI {
             }
         }
 
-        float imgWidth = 230.0f;
-        float imgHeight = 230.0f;
+        float imgWidth = 230.0f * dpiScale;
+        float imgHeight = 230.0f * dpiScale;
+
         ImVec2 imgPos(winPos.x + winSize.x - imgWidth, winPos.y);
         ImVec2 imgEndPos(imgPos.x + imgWidth, imgPos.y + imgHeight);
 

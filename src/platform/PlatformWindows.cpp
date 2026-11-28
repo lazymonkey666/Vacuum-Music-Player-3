@@ -903,6 +903,7 @@ void PrepareImGui() {
     ImGuiStyle& style = ImGui::GetStyle();
     MainUI::UpdateImGuiStyle();
 
+
     ImGui_ImplWin32_Init(g_hWnd);
     ImGui_ImplDX11_Init(g_pd3dDevice, g_pd3dDeviceContext);
 }
@@ -1342,6 +1343,22 @@ void RecreateD3DDevice(WindowHandle hWnd) {
     OutputDebugStringA("[D3D] === Recreate done ===\n");
 }
 
+RECT GetMonitorWorkAreaPlat(WindowHandle hWnd) {
+    HMONITOR hMon = MonitorFromWindow((HWND)hWnd, MONITOR_DEFAULTTONEAREST);
+    MONITORINFO mi{};
+    mi.cbSize = sizeof(mi);
+    if (hMon && GetMonitorInfoW(hMon, &mi)) {
+        return mi.rcWork;   // ★ rcWork 已排除任务栏
+    }
+    return { 0, 0, GetSystemMetrics(SM_CXSCREEN), GetSystemMetrics(SM_CYSCREEN) };
+}
 
+RECT GetMonitorWorkAreaFromPoint(POINT pt) {
+    HMONITOR hMon = MonitorFromPoint({ pt.x, pt.y }, MONITOR_DEFAULTTONEAREST);
+    MONITORINFO mi{};
+    mi.cbSize = sizeof(mi);
+    if (hMon && GetMonitorInfoW(hMon, &mi)) return mi.rcWork;
+    return { 0, 0, GetSystemMetrics(SM_CXSCREEN), GetSystemMetrics(SM_CYSCREEN) };
+}
 
 #endif // PLATFORM_WINDOWS

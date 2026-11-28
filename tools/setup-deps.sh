@@ -63,7 +63,7 @@ NOSON_DIR="/tmp/noson-build"
 
 if [ ! -d "${NOSON_DIR}" ]; then
     log "正在克隆 noson 源码..."
-    git clone https://github.com/zjor/noson.git "${NOSON_DIR}"
+    git clone https://github.com/janbar/noson.git "${NOSON_DIR}"
 fi
 
 log "正在编译并安装 noson..."

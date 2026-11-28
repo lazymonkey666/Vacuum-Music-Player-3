@@ -131,6 +131,22 @@ int Application::Run(int argc, char** argv) {
     (void)argc; (void)argv;
 
 #if PLATFORM_WINDOWS
+    if (!SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2)) {
+        DWORD err = GetLastError();
+        if (err != ERROR_ACCESS_DENIED) {
+            // 不是 manifest 拦的 → 旧系统 → 降级
+            HMODULE shcore = LoadLibraryW(L"shcore.dll");
+            if (shcore) {
+                typedef HRESULT(WINAPI* PFN_SetProcessDpiAwareness)(int);
+                auto fn = (PFN_SetProcessDpiAwareness)GetProcAddress(shcore, "SetProcessDpiAwareness");
+                if (fn) fn(2);   // 2 = PROCESS_PER_MONITOR_DPI_AWARE
+                FreeLibrary(shcore);
+            }
+            // 极端老系统（Win7）再降一级
+            // SetProcessDPIAware();  // 注释着，需要时打开
+        }
+    }
+
     g_hMutex = CreateMutexA(NULL, FALSE, "LazyMonkey666_VacuumMusicPlayer_Mutex");
     if (g_hMutex == NULL) { ShowMessageBox("错误", "程序创建失败"); return 1; }
     if (GetLastError() == ERROR_ALREADY_EXISTS) {

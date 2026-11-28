@@ -420,6 +420,11 @@ std::string PickFileDialog(WindowHandle hwndOwner, const std::string& filter, co
 
 void RecreateD3DDevice(WindowHandle hWnd);
 
+// 返回窗口所在显示器的工作区（rcWork，已排除任务栏）
+RECT GetMonitorWorkAreaPlat(HWND hWnd);
+
+RECT GetMonitorWorkAreaFromPoint(POINT pt);
+
 // ─── WndProc（仅 Windows）───
 #if PLATFORM_WINDOWS
 LRESULT CALLBACK WndProc(HWND, UINT, WPARAM, LPARAM);
