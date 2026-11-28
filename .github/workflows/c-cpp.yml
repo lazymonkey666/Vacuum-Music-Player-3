@@ -139,12 +139,43 @@ jobs:
           cd build
           cmake --build . --target deb
 
-      # --- 6. 上传产物 ---
+      # --- 6. 整理产物并重命名（关键修复步骤） ---
+      - name: 整理并重命名产物（移除目录结构）
+        run: |
+          mkdir -p dist
+          APP_VER="${{ steps.version.outputs.APP_VER }}"
+          ARCH="${{ matrix.arch }}"
+          
+          # 处理可执行文件
+          BIN_PATH=$(find build -type f -name "Vacuum_Music_Player_CMAKE" | head -n 1)
+          if [ -n "$BIN_PATH" ]; then
+            mv "$BIN_PATH" "dist/Vacuum_Music_Player-${APP_VER}-linux-${ARCH}"
+            chmod +x "dist/Vacuum_Music_Player-${APP_VER}-linux-${ARCH}"
+          else
+            echo "错误: 找不到编译出的可执行文件"
+            exit 1
+          fi
+          
+          # 处理 .deb 文件
+          if [ "${{ inputs.build_deb }}" = "true" ]; then
+            DEB_PATH=$(find build -type f -name "*.deb" | head -n 1)
+            if [ -n "$DEB_PATH" ]; then
+              mv "$DEB_PATH" "dist/vacuum-music-player_${APP_VER}_linux_${ARCH}.deb"
+            else
+              echo "错误: 勾选了生成 deb，但找不到 .deb 文件"
+              exit 1
+            fi
+          fi
+          
+          echo "整理完毕，当前产物列表："
+          ls -lh dist/
+
+      # --- 7. 上传产物（只上传 dist 目录下的扁平文件） ---
       - name: 上传可执行文件
         uses: actions/upload-artifact@v4
         with:
-          name: Vacuum_Music_Player_${{ matrix.arch }}_${{ inputs.build_type }}
-          path: build/bin/Vacuum_Music_Player_CMAKE
+          name: vacuum-music-player-bin-${{ matrix.arch }}
+          path: dist/Vacuum_Music_Player-*
           if-no-files-found: error
 
       - name: 上传 .deb 安装包
@@ -152,7 +183,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: vacuum-music-player-deb-${{ matrix.arch }}
-          path: '**/*.deb'
+          path: dist/*.deb
           if-no-files-found: error
 
   # ==========================================
@@ -182,4 +213,5 @@ jobs:
           name: Build ${{ steps.date.outputs.tag }}
           generate_release_notes: true
           prerelease: true
+          # 因为已经重命名了文件，所以这里直接上传下载下来的扁平文件即可，不会互相覆盖
           files: artifacts/*
