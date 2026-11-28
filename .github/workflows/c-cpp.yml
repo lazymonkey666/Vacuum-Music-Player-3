@@ -103,46 +103,31 @@ jobs:
             -DCMAKE_BUILD_TYPE=${{ inputs.build_type }} \
             -DBUILD_DEB=${{ inputs.build_deb && 'ON' || 'OFF' }} \
             -DCMAKE_CXX_COMPILER_LAUNCHER=ccache
-
-      # --- 编译 ---
+            
+      # --- 编译主程序 ---
       - name: 编译
         run: cmake --build build -j"$(nproc)"
 
-      # --- 输出产物 ---
-            # --- 编译 ---
-      - name: 编译
-        run: cmake --build build -j"$(nproc)"
-
-      # ==========================================
-      # 🔍 强力 Debug：直接暴力显示所有文件！
-      # ==========================================
-      - name: 打印所有编译产物
+      # --- 触发打包（如果不跑这一步，根本不会生成 .deb） ---
+      - name: 生成 .deb 安装包
+        if: ${{ inputs.build_deb == true }}
         run: |
-          echo "=========================================="
-          echo "         寻找可执行文件所在位置"
-          echo "=========================================="
-          # 在整个工作目录下查找名为 Vacuum_Music_Player_CMAKE 的文件
-          find . -name "Vacuum_Music_Player_CMAKE*"
-          
-          echo ""
-          echo "=========================================="
-          echo "         打印 build 目录完整结构"
-          echo "=========================================="
-          ls -R build
+          cd build
+          cmake --build . --target deb
 
       # --- 上传可执行文件 ---
       - name: 上传可执行文件
         uses: actions/upload-artifact@v4
         with:
           name: Vacuum_Music_Player_${{ inputs.build_type }}
-          # 暂时把 error 改成 warn，这样即使没找到也不会中断，方便你看日志
-          path: '**/Vacuum_Music_Player_CMAKE*'
-          if-no-files-found: warn
+          path: build/bin/Vacuum_Music_Player_CMAKE
+          if-no-files-found: error
 
+      # --- 上传 .deb 安装包（直接通配符全目录搜） ---
       - name: 上传 .deb 安装包
         if: ${{ inputs.build_deb == true }}
         uses: actions/upload-artifact@v4
         with:
           name: vacuum-music-player-deb
-          path: build/src/vacuum-music-player*.deb
+          path: '**/*.deb'
           if-no-files-found: error
