@@ -1,0 +1,82 @@
+# .github/workflows/build-linux.yml
+name: Build Vacuum Music Player for Linux
+
+on:
+  workflow_dispatch:
+    inputs:
+      build_type:
+        description: 'CMake 构建类型'
+        required: true
+        default: 'Release'
+        type: choice
+        options:
+          - Debug
+          - Release
+          - RelWithDebInfo
+          - MinSizeRel
+      build_deb:
+        description: '是否额外生成 .deb（要求 build_type=Release）'
+        required: true
+        default: false
+        type: boolean
+
+jobs:
+  build:
+    name: Ubuntu Build
+    runs-on: ubuntu-22.04
+
+    steps:
+      - name: 检出代码（含子模块）
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+          fetch-depth: 0            # 若用 git describe 生成版本号，需要完整历史
+
+      - name: 安装系统依赖
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            build-essential cmake ninja-build pkg-config python3 \
+            libgl1-mesa-dev \
+            libssl-dev \
+            libcurl4-openssl-dev \
+            libx11-dev libxrandr-dev libxinerama-dev libxcursor-dev libxi-dev \
+            libasound2-dev zlib1g-dev \
+            libtag1-dev libglfw3-dev libdbus-1-dev
+
+      - name: 构建并安装 noson（装到 /usr/local，匹配 CMakeLists）
+        run: |
+          sudo apt-get install -y \
+            libxml2-dev libtinyxml2-dev libflac-dev libvorbis-dev \
+            libsndfile1-dev libicu-dev libxslt1-dev
+          git clone --depth 1 https://github.com/janbar/noson.git /tmp/noson-src
+          cd /tmp/noson-src
+          [ -f ./configure ] || autoreconf -fi
+          ./configure --prefix=/usr/local
+          make -j"$(nproc)"
+          sudo make install
+          sudo ldconfig
+
+      - name: 配置 CMake
+        run: |
+          cmake -B build -G Ninja \
+            -DCMAKE_BUILD_TYPE=${{ inputs.build_type }} \
+            -DBUILD_DEB=${{ inputs.build_deb && 'ON' || 'OFF' }}
+
+      - name: 编译
+        run: cmake --build build -j"$(nproc)"
+
+      - name: 上传可执行文件
+        uses: actions/upload-artifact@v4
+        with:
+          name: Vacuum_Music_Player_${{ inputs.build_type }}
+          path: build/Vacuum_Music_Player_CMAKE
+          if-no-files-found: error
+
+      - name: 上传 .deb 安装包
+        if: ${{ inputs.build_deb == true }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: vacuum-music-player-deb
+          path: build/vacuum-music-player*.deb
+          if-no-files-found: error
