@@ -113,7 +113,8 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: Vacuum_Music_Player_${{ inputs.build_type }}
-          path: build/Vacuum_Music_Player_CMAKE
+          # 改为 build/src/ 目录
+          path: build/src/Vacuum_Music_Player_CMAKE
           if-no-files-found: error
 
       - name: 上传 .deb 安装包
@@ -121,5 +122,5 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: vacuum-music-player-deb
-          path: build/vacuum-music-player*.deb
+          path: build/src/vacuum-music-player*.deb
           if-no-files-found: error
