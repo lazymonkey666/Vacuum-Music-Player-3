@@ -30,20 +30,43 @@ jobs:
         uses: actions/checkout@v4
         with:
           submodules: recursive
-          fetch-depth: 0            # 若用 git describe 生成版本号，需要完整历史
+          fetch-depth: 0
 
+      # --- 缓存 ccache（放前面准备好目录） ---
+      - name: 缓存 ccache
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ccache
+          key: ccache-${{ runner.os }}-${{ inputs.build_type }}-${{ hashFiles('**/CMakeLists.txt', '**/*.cmake', 'src/**/*.cpp', 'src/**/*.h') }}
+          restore-keys: |
+            ccache-${{ runner.os }}-${{ inputs.build_type }}-
+            ccache-${{ runner.os }}-
+
+      # --- 缓存 noson 安装结果 ---
+      - name: 缓存 noson
+        id: noson-cache
+        uses: actions/cache@v4
+        with:
+          path: |
+            /usr/local/lib/libnoson*
+            /usr/local/include/noson
+            /usr/local/lib/pkgconfig/noson.pc
+          key: noson-${{ runner.os }}-ubuntu22.04-cmake-v1
+
+      # --- 安装系统依赖 ---
       - name: 安装系统依赖（带缓存）
         uses: awalsh128/cache-apt-pkgs-action@v2.0.0
         with:
           packages: >
-            build-essential cmake ninja-build pkg-config python3 ccache
+            build-essential cmake ninja-build pkg-config python3 ccache git
             libgl1-mesa-dev libssl-dev libcurl4-openssl-dev
             libx11-dev libxrandr-dev libxinerama-dev libxcursor-dev libxi-dev
             libasound2-dev zlib1g-dev libtag1-dev libglfw3-dev libdbus-1-dev
             libxml2-dev libtinyxml2-dev libflac-dev libvorbis-dev
-            libsndfile1-dev libicu-dev libxslt1-dev
+            libsndfile1-dev libicu-dev libxslt1-dev libpulse-dev
           version: 1.0
             
+      # --- 构建并安装 GLFW 3.4 (必须关闭 Wayland) ---
       - name: 构建并安装 GLFW 3.4
         run: |
           git clone --depth 1 -b 3.4 https://github.com/glfw/glfw.git /tmp/glfw-src
@@ -52,11 +75,14 @@ jobs:
             -DGLFW_BUILD_DOCS=OFF \
             -DGLFW_BUILD_TESTS=OFF \
             -DGLFW_BUILD_EXAMPLES=OFF \
+            -DGLFW_BUILD_WAYLAND=OFF \
+            -DGLFW_BUILD_X11=ON \
             -DCMAKE_INSTALL_PREFIX=/usr/local
           cmake --build build -j"$(nproc)"
           sudo cmake --install build
           sudo ldconfig
 
+      # --- 构建并安装 noson ---
       - name: 构建并安装 noson
         if: steps.noson-cache.outputs.cache-hit != 'true'
         run: |
@@ -68,16 +94,21 @@ jobs:
                 ..
           make -j"$(nproc)"
           sudo make install
+          sudo ldconfig
 
+      # --- 配置你的项目 ---
       - name: 配置 CMake
         run: |
           cmake -B build -G Ninja \
             -DCMAKE_BUILD_TYPE=${{ inputs.build_type }} \
-            -DBUILD_DEB=${{ inputs.build_deb && 'ON' || 'OFF' }}
+            -DBUILD_DEB=${{ inputs.build_deb && 'ON' || 'OFF' }} \
+            -DCMAKE_CXX_COMPILER_LAUNCHER=ccache
 
+      # --- 编译 ---
       - name: 编译
         run: cmake --build build -j"$(nproc)"
 
+      # --- 输出产物 ---
       - name: 上传可执行文件
         uses: actions/upload-artifact@v4
         with:
