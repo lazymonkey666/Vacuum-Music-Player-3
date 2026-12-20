@@ -321,6 +321,7 @@ void InitHotkey(WindowHandle hWnd);
 
 // ─── 其他 ───
 void     RequestQuit();
+PathType GetExecutablePath();
 PathType Utf8ToPath(const std::string& utf8);
 std::string PathToUtf8(const PathType& path);
 

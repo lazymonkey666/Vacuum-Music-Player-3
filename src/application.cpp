@@ -7,6 +7,8 @@
 #include <PlaybackView.h>
 #include <AsyncEventManager.h>
 #include <PlaybackService.h>
+#include <plugin/PluginManager.h>
+#include <sol/sol.hpp>
 #include <NeteaseAPIManager.h>
 #include <ThemePack.h>
 #include <IconManager.h>
@@ -45,6 +47,10 @@ namespace {
 Application& Application::Get() {
     static Application inst;
     return inst;
+}
+
+Application::~Application() {
+    ShutdownPlugins();
 }
 
 static void ApplyAlbumAccentColor(uint32_t rgb) {
@@ -220,6 +226,9 @@ int Application::Run(int argc, char** argv) {
 
     int r = MainLoop();
 
+    // Lua 插件必须早于 sol::state 和网络库销毁。
+    ShutdownPlugins();
+
     CleanupNetwork();
 #if PLATFORM_LINUX
     ReleaseSingleInstanceLock();
@@ -230,6 +239,54 @@ int Application::Run(int argc, char** argv) {
 // ═══════════════════════════════════════════════════════════
 // 分步初始化
 // ═══════════════════════════════════════════════════════════
+
+void Application::ShutdownPlugins() {
+    // g_source 是对 IMusicSource 的 shared_ptr，可能仍被后台 detached 线程持有。
+    // 先置空并让插件管理器断开 Lua 引用，再销毁 sol::state。
+    g_source.reset();
+    if (m_plugins) m_plugins->ShutdownAll();
+    m_plugins.reset();
+    m_lua.reset();
+    MainUI::g_renderFrameOverlay = nullptr;
+}
+
+bool Application::InitPlugins() {
+    if (m_plugins) return true;
+    try {
+        m_lua = std::make_unique<sol::state>();
+        m_plugins = std::make_unique<PluginManager>(*m_lua);
+
+        std::vector<std::filesystem::path> candidates;
+        const PathType executable = GetExecutablePath();
+        if (!executable.empty()) {
+            candidates.push_back(std::filesystem::path(executable).parent_path()
+                / Utf8ToPath("plugins"));
+        }
+        candidates.push_back(std::filesystem::current_path() / "plugins");
+
+        for (const auto& dir : candidates) {
+            if (!std::filesystem::is_directory(dir)) continue;
+            m_plugins->LoadAll(dir);
+            break;
+        }
+
+        // 权限弹窗必须在帧内绘制，注册到 RenderFrame 的帧内钩子。
+        MainUI::g_renderFrameOverlay = [this]() {
+            if (m_plugins) m_plugins->RenderPermissionUI();
+        };
+
+        // SettingWindow 在 Application 构造时已生成来源单选，加载后刷新一次。
+        Settings().RefreshMusicSources();
+        return true;
+    }
+    catch (const std::exception& error) {
+        OutputDebugStringA(("[Application] plugin init failed: "
+            + std::string(error.what()) + "\n").c_str());
+        m_plugins.reset();
+        m_lua.reset();
+        return false;
+    }
+}
 
 bool Application::InitUI() {
     if (!PlatformInitWindow("VacuumMusicPlayer")) return false;
@@ -380,6 +437,7 @@ int Application::MainLoop() {
 
 
         AsyncEventManager::GetInstance().DrainMainThread();
+        if (m_plugins) m_plugins->DrainMainThread();
 
         // 播放进度
         if (g_sm.IsPlaying() && ActiveBackend() && ActiveBackend()->IsLoaded())

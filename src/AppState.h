@@ -88,6 +88,7 @@ inline StateVar<bool>     g_skip_vip{ false };
 inline StateVar<bool>     g_cache_clean{ true };
 inline StateVar<int>      g_cache_limit_mb{ 2048 };
 inline StateVar<bool>     g_enable_lyric_translate_split{ true };
+inline StateVar<bool>     g_enable_online_lyrics{ true };   // 用网易云匿名 API 替换当前曲目歌词
 inline StateVar<bool>     g_needUpdateStyle{ false };
 inline StateVar<DWORD>    g_iconColor{ 0x222222 };
 inline StateObject<std::string> g_dark_mode{ "System" };
@@ -137,6 +138,10 @@ inline bool IsSonosActive() {
 }
 
 inline void SetStatus(int id) { g_statusId.Set(id); }
+
+// 供设置界面读写"在线歌词替换"开关，避免直接 include AppState 造成符号冲突。
+bool GetEnableOnlineLyrics();
+void SetEnableOnlineLyrics(bool value);
 
 inline const char* GetStatusText() {
     switch (g_statusId.Get()) {

@@ -1,0 +1,5 @@
+{
+  "name": "local-folder-source",
+  "version": "1.0.0",
+  "permissions": ["fs.read:music_dir"]
+}

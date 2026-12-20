@@ -1,6 +1,9 @@
-﻿cmake_minimum_required(VERSION 3.16)
+cmake_minimum_required(VERSION 3.16)
 
-project(Vacuum_Music_Player_CMAKE LANGUAGES CXX) 
+project(Vacuum_Music_Player_CMAKE LANGUAGES C CXX)
+
+set(CMAKE_C_STANDARD 99)
+set(CMAKE_C_STANDARD_REQUIRED ON)
 
 # --- Build type: default Debug ---
 if(NOT CMAKE_BUILD_TYPE AND NOT CMAKE_CONFIGURATION_TYPES)
@@ -74,6 +77,10 @@ set(APP_SOURCES
     ${PROJ_APP}/ManageConfig.cpp
     ${PROJ_APP}/SettingItem.cpp
 
+    # ── Lua 插件 ──
+    ${PROJ_APP}/plugin/PluginManager.cpp
+    ${PROJ_APP}/plugin/HostApi.cpp
+
     # ── 服务（外部协议）──
     ${PROJ_APP}/AMLLService.cpp
     ${PROJ_APP}/AMLLWebSocketV2.cpp
@@ -82,6 +89,10 @@ set(APP_SOURCES
     # ── 平台层 ──
     ${PROJ_APP}/platform/PlatformLinux.cpp
 )
+
+# --- Lua 5.4（排除两个独立解释器入口）---
+file(GLOB LUA_SOURCES ${PROJ_THIRD_PARTY}/lua54/*.c)
+list(FILTER LUA_SOURCES EXCLUDE REGEX "/lua\\.c$|/luac\\.c$")
 
 # --- ImGui ---
 set(IMGUI_SOURCES
@@ -117,7 +128,7 @@ add_compile_options(-w)
 
 # --- Target ---
 add_executable(Vacuum_Music_Player_CMAKE
-    ${APP_SOURCES} ${IMGUI_SOURCES} ${IXWS_SOURCES} ${GENERATED_CPP})
+    ${APP_SOURCES} ${LUA_SOURCES} ${IMGUI_SOURCES} ${IXWS_SOURCES} ${GENERATED_CPP})
 
 set_property(TARGET Vacuum_Music_Player_CMAKE PROPERTY CXX_STANDARD 20)
 set_property(TARGET Vacuum_Music_Player_CMAKE PROPERTY CXX_STANDARD_REQUIRED ON)
@@ -139,6 +150,7 @@ set_source_files_properties(${PROJ_APP}/main.cpp PROPERTIES
 # ③ 所有第三方源文件跳过 PCH
 set_source_files_properties(
     ${IMGUI_SOURCES}
+    ${LUA_SOURCES}
     ${IXWS_SOURCES}
     ${GENERATED_CPP}
     PROPERTIES
@@ -156,6 +168,8 @@ target_include_directories(Vacuum_Music_Player_CMAKE PRIVATE
     ${PROJ_THIRD_PARTY}/imgui/backends
     ${PROJ_THIRD_PARTY}/ixwebsocket
     ${PROJ_THIRD_PARTY}/nlohmann
+    ${PROJ_THIRD_PARTY}/sol2/include
+    ${PROJ_THIRD_PARTY}/lua54
     /usr/local/include/noson
 )
 
@@ -225,6 +239,14 @@ target_link_libraries(Vacuum_Music_Player_CMAKE PRIVATE
 )
 
 target_compile_options(Vacuum_Music_Player_CMAKE PRIVATE -Wall -pthread)
+
+add_custom_command(TARGET Vacuum_Music_Player_CMAKE POST_BUILD
+    COMMAND ${CMAKE_COMMAND} -E copy_directory
+            ${PROJ_ROOT}/plugins $<TARGET_FILE_DIR:Vacuum_Music_Player_CMAKE>/plugins
+    COMMENT "Copying Lua plugins next to the executable"
+    VERBATIM
+)
+
 target_link_options(Vacuum_Music_Player_CMAKE PRIVATE
     -pthread
     -Wl,--no-as-needed

@@ -1,4 +1,4 @@
-﻿/*
+/*
  * Vacuum Music Player 3  —  main.cpp
  * ------------------------------------------------------------------
  * 程序入口：窗口创建、主消息循环与应用生命周期调度。
@@ -195,6 +195,9 @@ int Destroy(HWND hWnd) {
             cfg.Save();
         }
     }
+
+    // Lua 插件必须早于 sol::state 和网络库销毁。
+    Application::Get().ShutdownPlugins();
 
     PlaybackServiceRegistry::GetInstance().ShutdownAll();
 

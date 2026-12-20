@@ -1,4 +1,4 @@
-﻿<?xml version="1.0" encoding="utf-8"?>
+<?xml version="1.0" encoding="utf-8"?>
 <Project DefaultTargets="Build" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
   <ItemGroup Label="ProjectConfigurations">
     <ProjectConfiguration Include="Debug|Win32">
@@ -80,14 +80,18 @@
     <ClCompile>
       <WarningLevel>Level3</WarningLevel>
       <SDLCheck>true</SDLCheck>
-      <PreprocessorDefinitions>WIN32;_DEBUG;_CONSOLE;%(PreprocessorDefinitions);_WINSOCKAPI_</PreprocessorDefinitions>
-      <ConformanceMode>true</ConformanceMode>
+      <PreprocessorDefinitions>WIN32;_DEBUG;_CONSOLE;%(PreprocessorDefinitions);TAGLIB_STATIC;_CRT_SECURE_NO_WARNINGS;_WIN32_WINNT=0x0A00;WINVER=0x0A00;_WINSOCKAPI_</PreprocessorDefinitions>
+      <ConformanceMode>false</ConformanceMode>
+      <AdditionalOptions>/utf-8 %(AdditionalOptions)</AdditionalOptions>
+      <LanguageStandard>stdcpp20</LanguageStandard>
+      <AdditionalIncludeDirectories>$(SolutionDir)third-party\imgui;$(SolutionDir)third-party\;$(SolutionDir)third-party\taglib\include;$(SolutionDir)third-party\sol2\include;$(SolutionDir)third-party\lua54;$(SolutionDir)third-party\noson-2.12.24\noson\src;$(SolutionDir)third-party\noson-2.12.24\build-msvc\noson\public\noson;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
       <PrecompiledHeader>Use</PrecompiledHeader>
       <PrecompiledHeaderFile>pch.h</PrecompiledHeaderFile>
     </ClCompile>
     <Link>
       <SubSystem>Console</SubSystem>
       <GenerateDebugInformation>true</GenerateDebugInformation>
+      <AdditionalDependencies>winhttp.lib;ws2_32.lib;%(AdditionalDependencies)</AdditionalDependencies>
     </Link>
   </ItemDefinitionGroup>
   <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='Release|Win32'">
@@ -96,8 +100,11 @@
       <FunctionLevelLinking>true</FunctionLevelLinking>
       <IntrinsicFunctions>true</IntrinsicFunctions>
       <SDLCheck>true</SDLCheck>
-      <PreprocessorDefinitions>WIN32;NDEBUG;_CONSOLE;%(PreprocessorDefinitions);_WINSOCKAPI_</PreprocessorDefinitions>
-      <ConformanceMode>true</ConformanceMode>
+      <PreprocessorDefinitions>WIN32;NDEBUG;_CONSOLE;%(PreprocessorDefinitions);TAGLIB_STATIC;_CRT_SECURE_NO_WARNINGS;_WIN32_WINNT=0x0A00;WINVER=0x0A00;_WINSOCKAPI_</PreprocessorDefinitions>
+      <ConformanceMode>false</ConformanceMode>
+      <AdditionalOptions>/utf-8 %(AdditionalOptions)</AdditionalOptions>
+      <LanguageStandard>stdcpp20</LanguageStandard>
+      <AdditionalIncludeDirectories>$(SolutionDir)third-party\imgui;$(SolutionDir)third-party\;$(SolutionDir)third-party\taglib\include;$(SolutionDir)third-party\sol2\include;$(SolutionDir)third-party\lua54;$(SolutionDir)third-party\noson-2.12.24\noson\src;$(SolutionDir)third-party\noson-2.12.24\build-msvc\noson\public\noson;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
       <PrecompiledHeader>Use</PrecompiledHeader>
       <PrecompiledHeaderFile>pch.h</PrecompiledHeaderFile>
     </ClCompile>
@@ -106,6 +113,7 @@
       <EnableCOMDATFolding>true</EnableCOMDATFolding>
       <OptimizeReferences>true</OptimizeReferences>
       <GenerateDebugInformation>true</GenerateDebugInformation>
+      <AdditionalDependencies>winhttp.lib;ws2_32.lib;%(AdditionalDependencies)</AdditionalDependencies>
     </Link>
   </ItemDefinitionGroup>
   <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">
@@ -116,7 +124,7 @@
       <ConformanceMode>false</ConformanceMode>
       <AdditionalOptions>/utf-8 %(AdditionalOptions)</AdditionalOptions>
       <LanguageStandard>stdcpp20</LanguageStandard>
-      <AdditionalIncludeDirectories>$(SolutionDir)third-party\imgui;$(SolutionDir)third-party\;$(SolutionDir)third-party\taglib\include;$(SolutionDir)third-party\noson-2.12.24\noson\src;$(SolutionDir)third-party\noson-2.12.24\build-msvc\noson\public\noson;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <AdditionalIncludeDirectories>$(SolutionDir)third-party\imgui;$(SolutionDir)third-party\;$(SolutionDir)third-party\taglib\include;$(SolutionDir)third-party\noson-2.12.24\noson\src;$(SolutionDir)third-party\noson-2.12.24\build-msvc\noson\public\noson;D:\Vacuum Music Player\Vacuum_Music_Player\Vacuum_Music_Player\third-party\sol2\include;$(SolutionDir)third-party\lua54;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
       <RuntimeLibrary>MultiThreadedDebug</RuntimeLibrary>
       <PrecompiledHeader>Use</PrecompiledHeader>
       <PrecompiledHeaderFile>pch.h</PrecompiledHeaderFile>
@@ -126,7 +134,7 @@
       <GenerateDebugInformation>true</GenerateDebugInformation>
       <AdditionalDependencies>libnoson.lib;d3d11.lib
 ;dxgi.lib
-;iphlpapi.lib;rpcrt4.lib;d3dcompiler.lib;tag.lib;ws2_32.lib;crypt32.lib;%(AdditionalDependencies);windowsapp.lib;zlibstaticd.lib</AdditionalDependencies>
+;iphlpapi.lib;rpcrt4.lib;d3dcompiler.lib;tag.lib;ws2_32.lib;crypt32.lib;winhttp.lib;%(AdditionalDependencies);windowsapp.lib;zlibstaticd.lib</AdditionalDependencies>
       <AdditionalLibraryDirectories>$(SolutionDir)libs\$(Configuration);%(AdditionalLibraryDirectories)</AdditionalLibraryDirectories>
     </Link>
     <PreBuildEvent>
@@ -136,6 +144,9 @@
     <PreLinkEvent>
       <Command>powershell.exe -ExecutionPolicy Bypass -Command "&amp; '$(ProjectDir)UpdateVer.ps1' -Configuration '$(ConfigurationName)'"</Command>
     </PreLinkEvent>
+    <PostBuildEvent>
+      <Command>if exist "$(SolutionDir)plugins" xcopy /E /I /Y "$(SolutionDir)plugins" "$(OutDir)plugins" &gt;nul</Command>
+    </PostBuildEvent>
   </ItemDefinitionGroup>
   <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='Release|x64'">
     <ClCompile>
@@ -146,7 +157,7 @@
       <PreprocessorDefinitions>NDEBUG;_CONSOLE;%(PreprocessorDefinitions);TAGLIB_STATIC;_CRT_SECURE_NO_WARNINGS;_WIN32_WINNT=0x0A00;WINVER=0x0A00;_WIN64;NPT_CONFIG_THREAD_STACK_SIZE=0;CPPHTTPLIB_USE_WIN32_FILE_IO=0;_WINSOCKAPI_</PreprocessorDefinitions>
       <ConformanceMode>false</ConformanceMode>
       <AdditionalOptions>/utf-8 %(AdditionalOptions)</AdditionalOptions>
-      <AdditionalIncludeDirectories>$(SolutionDir)third-party\imgui;$(SolutionDir)third-party\;$(SolutionDir)third-party\taglib\include;$(SolutionDir)third-party\noson-2.12.24\noson\src;$(SolutionDir)third-party\noson-2.12.24\build-msvc\noson\public\noson;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <AdditionalIncludeDirectories>$(SolutionDir)third-party\imgui;$(SolutionDir)third-party\;$(SolutionDir)third-party\taglib\include;$(SolutionDir)third-party\noson-2.12.24\noson\src;$(SolutionDir)third-party\noson-2.12.24\build-msvc\noson\public\noson;D:\Vacuum Music Player\Vacuum_Music_Player\Vacuum_Music_Player\third-party\sol2\include;$(SolutionDir)third-party\lua54;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
       <LanguageStandard>stdcpp20</LanguageStandard>
       <RuntimeLibrary>MultiThreaded</RuntimeLibrary>
       <PrecompiledHeader>Use</PrecompiledHeader>
@@ -159,7 +170,7 @@
       <GenerateDebugInformation>true</GenerateDebugInformation>
       <AdditionalDependencies>libnoson.lib;d3d11.lib
 ;dxgi.lib
-;iphlpapi.lib;rpcrt4.lib;d3dcompiler.lib;tag.lib;ws2_32.lib;crypt32.lib;$(CoreLibraryDependencies);%(AdditionalDependencies);windowsapp.lib;zlibstatic.lib</AdditionalDependencies>
+;iphlpapi.lib;rpcrt4.lib;d3dcompiler.lib;tag.lib;ws2_32.lib;crypt32.lib;winhttp.lib;$(CoreLibraryDependencies);%(AdditionalDependencies);windowsapp.lib;zlibstatic.lib</AdditionalDependencies>
       <AdditionalLibraryDirectories>$(SolutionDir)libs\$(Configuration);%(AdditionalLibraryDirectories)</AdditionalLibraryDirectories>
     </Link>
     <PreBuildEvent>
@@ -169,6 +180,9 @@
     <PreLinkEvent>
       <Command>powershell.exe -ExecutionPolicy Bypass -Command "&amp; '$(ProjectDir)UpdateVer.ps1' -Configuration '$(ConfigurationName)'"</Command>
     </PreLinkEvent>
+    <PostBuildEvent>
+      <Command>if exist "$(SolutionDir)plugins" xcopy /E /I /Y "$(SolutionDir)plugins" "$(OutDir)plugins" &gt;nul</Command>
+    </PostBuildEvent>
   </ItemDefinitionGroup>
   <ItemGroup>
     <ClCompile Include="..\third-party\imgui\backends\imgui_impl_dx11.cpp">
@@ -406,8 +420,15 @@
       <PrecompiledHeader Condition="'$(Configuration)|$(Platform)'=='Release|x64'">Create</PrecompiledHeader>
     </ClCompile>
     <ClCompile Include="PlaybackService.cpp" />
+    <ClCompile Include="plugin\PluginManager.cpp" />
+    <ClCompile Include="plugin\HostApi.cpp" />
     <ClCompile Include="PlaybackStateMachine.cpp" />
     <ClCompile Include="PlaybackView.cpp" />
+    <ClInclude Include="plugin\LuaPlaybackService.h" />
+    <ClInclude Include="plugin\PluginContext.h" />
+    <ClInclude Include="plugin\LuaProxyUtil.h" />
+    <ClInclude Include="plugin\LuaPlaybackBackend.h" />
+    <ClInclude Include="plugin\LuaMusicSource.h" />
     <ClCompile Include="SmtcService.cpp" />
     <ClCompile Include="SonosBackend.cpp" />
     <ClCompile Include="SonosService.cpp" />
@@ -433,6 +454,7 @@
     <ClCompile Include="ThemePack.cpp" />
     <ClCompile Include="utils.cpp" />
     <ClInclude Include="pch.h" />
+    <ClInclude Include="plugin\PluginManager.h" />
     <ClInclude Include="WindowAnimator.h" />
   </ItemGroup>
   <ItemGroup>
@@ -513,6 +535,13 @@
     <ClInclude Include="SonosController.h" />
     <ClInclude Include="ThemePack.h" />
     <ClInclude Include="utils.h" />
+  </ItemGroup>
+  <ItemGroup>
+    <ClCompile Include="..\third-party\lua54\*.c" Exclude="..\third-party\lua54\lua.c;..\third-party\lua54\luac.c">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <CompileAs>CompileAsC</CompileAs>
+    </ClCompile>
+    <ClInclude Include="..\third-party\lua54\*.h" />
   </ItemGroup>
   <ItemGroup>
     <ResourceCompile Include="Resource.rc" />

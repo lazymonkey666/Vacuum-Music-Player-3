@@ -534,6 +534,19 @@ void LnxPollX11Events() {
 // ═══════════════════════════════════════════════════════════
 // 路径
 // ═══════════════════════════════════════════════════════════
+PathType GetExecutablePath() {
+    std::vector<char> buffer(4096, '\0');
+    while (buffer.size() <= 1024 * 1024) {
+        const ssize_t length = readlink("/proc/self/exe", buffer.data(), buffer.size());
+        if (length < 0) return {};
+        if (static_cast<size_t>(length) < buffer.size()) {
+            return std::string(buffer.data(), static_cast<size_t>(length));
+        }
+        buffer.resize(buffer.size() * 2, '\0');
+    }
+    return {};
+}
+
 PathType Utf8ToPath(const std::string& utf8) { return utf8; }
 std::string PathToUtf8(const PathType& path) { return path; }
 

@@ -1,0 +1,5 @@
+{
+  "name": "lyrics-fetcher",
+  "version": "1.0.0",
+  "permissions": ["network.http", "fs.read:music_dir"]
+}

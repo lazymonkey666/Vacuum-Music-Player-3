@@ -1,4 +1,4 @@
-﻿cmake_minimum_required(VERSION 3.16)
+cmake_minimum_required(VERSION 3.16)
 
 # ═══════════════════════════════════════════════════════════
 # 平台路由
@@ -14,7 +14,7 @@ if(WIN32)
 endif()
 
 # ─── 项目基础设置（供子目录继承）───
-project(Vacuum_Music_Player LANGUAGES CXX)
+project(Vacuum_Music_Player LANGUAGES C CXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)

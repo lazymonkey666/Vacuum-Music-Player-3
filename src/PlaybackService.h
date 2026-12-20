@@ -50,6 +50,7 @@ public:
 
     // ── 注册（启动时调用一次）──
     void Register(const PlaybackServiceDescriptor& d);
+    bool Unregister(const std::string& id);
     const std::vector<PlaybackServiceDescriptor>& GetDescriptors() const;
 
     // ── 启用/停用 ──

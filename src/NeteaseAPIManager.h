@@ -106,6 +106,14 @@ public:
 
     std::string GetLyrics(const std::string& songId);
 
+    // 为任意曲目（本地或在线）获取歌词：
+    //  - songId 是数字时直接取歌词
+    //  - 否则用 title/artist 通过匿名搜索匹配歌曲 ID 再取歌词
+    // 结果按 key 缓存在内存中，命中空结果也缓存（避免每首歌反复请求）。
+    std::string GetLyricsForTrack(const std::string& songId,
+                                  const std::string& title,
+                                  const std::string& artist);
+
     bool UpdateCookie(const std::string& cookie);
     void SetUserCookie(const std::string& cookie);   // 设置用户 Cookie（覆盖游客模式）
     void ClearUserCookie();                          // 清除用户 Cookie，回退到游客（如果有）
@@ -150,6 +158,10 @@ private:
     std::string SafeGetString(const nlohmann::json& obj, const std::string& key, const std::string& defaultVal = "");
     std::vector<std::string> ExtractTrackIds(const nlohmann::json& trackIdsJson);
     mutable std::mutex m_mutex;   // 保护内部 Cookie 状态
+
+    // 歌词缓存：key -> LRC（空字符串表示"查过但没有"，避免重复请求）
+    mutable std::mutex m_lyricCacheMtx;
+    std::unordered_map<std::string, std::string> m_lyricCache;
 
     CircuitBreaker m_officialCircuit;
     CircuitBreaker m_thirdPartyCircuit;

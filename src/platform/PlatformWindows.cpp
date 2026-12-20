@@ -556,6 +556,20 @@ void InitHotkey(WindowHandle hWnd) {
 }
 void RequestQuit() { PostMessage(g_hWnd, WM_CLOSE, 0, 0); }
 
+PathType GetExecutablePath() {
+    std::vector<wchar_t> buffer(32768, L'\0');
+    DWORD length = GetModuleFileNameW(nullptr, buffer.data(),
+        static_cast<DWORD>(buffer.size()));
+    if (length == 0) return {};
+    if (length >= buffer.size()) {
+        buffer.resize(length + 1, L'\0');
+        length = GetModuleFileNameW(nullptr, buffer.data(),
+            static_cast<DWORD>(buffer.size()));
+        if (length == 0 || length >= buffer.size()) return {};
+    }
+    return PathType(buffer.data(), length);
+}
+
 PathType Utf8ToPath(const std::string& utf8) {
     if (utf8.empty()) return {};
     int len = MultiByteToWideChar(CP_UTF8, 0, utf8.c_str(), -1, nullptr, 0);

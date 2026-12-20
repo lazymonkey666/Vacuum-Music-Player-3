@@ -13,6 +13,7 @@ Obj/
 
 # 忽略个人配置文件（关键！）
 config.json
+config/
 
 .env
 .env.*

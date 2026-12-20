@@ -266,6 +266,12 @@ struct SettingItemRadio : SettingItemBase {
     SettingItemRadio(std::string& val, const char* key, const char* lbl,
         const std::vector<std::pair<std::string, std::string>>& opts)
         : value(val), name(key), label(lbl) {
+        SetOptions(opts);
+    }
+
+    void SetOptions(const std::vector<std::pair<std::string, std::string>>& opts) {
+        displayOptions.clear();
+        valueOptions.clear();
         for (const auto& p : opts) {
             displayOptions.push_back(p.first);
             valueOptions.push_back(p.second);
@@ -375,6 +381,7 @@ public:
     void render();
     void setOpen(bool open) { open_ = open; }
     bool isOpen() const { return open_; }
+    void RefreshMusicSources();
 
     // 保留接口兼容，用于将来（暂只作为激活源标记，主要靠 config 判断）
     void setSource(IMusicSource* src) { m_activeSource = src; }
@@ -385,6 +392,7 @@ private:
 
     ManageConfig& cfg;
     std::vector<SettingCategory> categories_;
+    SettingItemRadio* m_playModeItem = nullptr;
     bool open_ = false;
     int  selectedCategory_ = 0;
 

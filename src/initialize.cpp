@@ -1,5 +1,6 @@
 #include "pch.h"
 #include "initialize.h"
+#include "application.h"
 #include "AppState.h"
 #include <PlaybackStateMachine.h>
 #include "utils.h"
@@ -21,6 +22,9 @@
 
 // 外部业务函数声明（后续抽离到 PlaybackController 中）
 extern void AutoPlayNextSong();
+
+bool GetEnableOnlineLyrics() { return g_enable_online_lyrics.Get(); }
+void SetEnableOnlineLyrics(bool value) { g_enable_online_lyrics.Set(value); }
 
 
 namespace AppInit {
@@ -104,6 +108,22 @@ namespace AppInit {
                         if (!lp.empty()) lrc = ReadTextFile(lp);
                     }
 
+                    // ★ 用网易云匿名 API 替换当前曲目歌词（不依赖 Cookie）。
+                    // 本地歌按 标题 - 歌手 搜索匹配；在线歌直接用数字 ID。
+                    // 拉到歌词则替换，拉不到则保留本地歌词作为兜底。
+                    if (g_enable_online_lyrics.Get()) {
+                        try {
+                            std::string title = meta.title;
+                            std::string artist = meta.artist;
+                            // 文件 tag 缺失时退回到显示名/文件名，保证本地歌也能匹配。
+                            if (title.empty()) title = track->displayName;
+                            std::string online = NeteaseAPIManager::GetInstance()
+                                .GetLyricsForTrack(track->id, title, artist);
+                            if (!online.empty()) lrc = online;
+                        }
+                        catch (...) {}
+                    }
+
                     r.ok = true;
                     r.localPath = local;
                     r.title = meta.title;
@@ -182,6 +202,7 @@ AsyncEventManager::GetInstance().PostToMainThread(
         g_cache_clean = cfg.GetValue<bool>("enable_cache_limit", true);
         g_cache_limit_mb = cfg.GetValue<int>("cache_limit_mb", 2048);
         g_enable_lyric_translate_split = cfg.GetValue<bool>("enable_lyric_translate_split", true);
+    g_enable_online_lyrics = cfg.GetValue<bool>("enable_online_lyrics", true);
         g_opacity = cfg.GetValue("acrylic_opacity", 128);
         if (g_opacity < 0 || g_opacity > 255) g_opacity = 128;
         g_dark_mode = cfg.GetValue<std::string>("theme_style", "System");
@@ -241,6 +262,9 @@ AsyncEventManager::GetInstance().PostToMainThread(
         RegisterMusicSources();
         RegisterPlaybackSystems();
         RegisterServices();
+
+        // 必须在内置 Registry 注册后、EnableDefaults/initMusicList/InitPlaybackBackend 前加载。
+        if (!Application::Get().InitPlugins()) return false;
 
         // 如果 AsyncHooks 和外部业务耦合太深，可暂时留在 main.cpp，后续再抽到 PlaybackController
         // RegisterAsyncHooks();

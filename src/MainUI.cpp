@@ -26,6 +26,9 @@ extern IPlaybackBackend* ActiveBackend();
 extern void AutoPlayNextSong();
 
 namespace MainUI {
+    // 帧内扩展 UI 钩子（插件权限弹窗）。由 Application::InitPlugins 设置。
+    std::function<void()> g_renderFrameOverlay;
+
     // 变量定义
     float g_leftWidthRatio = 0.65f;
     bool g_resizingSplitter = false;
@@ -980,6 +983,9 @@ namespace MainUI {
         if (g_source && g_source->HasWindow()) {
             g_source->RenderWindow();
         }
+
+        // 必须在 Render() 前、帧内绘制扩展 UI（如插件权限弹窗）。
+        if (g_renderFrameOverlay) g_renderFrameOverlay();
 
         // 渲染 D3D11
         ImGui::Render();

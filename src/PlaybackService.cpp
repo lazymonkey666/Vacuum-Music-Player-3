@@ -15,6 +15,17 @@ void PlaybackServiceRegistry::Register(const PlaybackServiceDescriptor& d) {
     descriptors_.push_back(d);
 }
 
+bool PlaybackServiceRegistry::Unregister(const std::string& id) {
+    std::lock_guard<std::mutex> lock(mtx_);
+    if (instances_.count(id) != 0) return false;
+    const auto before = descriptors_.size();
+    descriptors_.erase(
+        std::remove_if(descriptors_.begin(), descriptors_.end(),
+            [&id](const PlaybackServiceDescriptor& d) { return d.id == id; }),
+        descriptors_.end());
+    return descriptors_.size() != before;
+}
+
 const std::vector<PlaybackServiceDescriptor>&
 PlaybackServiceRegistry::GetDescriptors() const {
     return descriptors_;    // 只读访问，调用方不要在持有时修改

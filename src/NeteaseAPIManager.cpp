@@ -6,6 +6,8 @@
 #include <nlohmann/json.hpp>
 #include <iostream>
 #include <sstream>
+#include <algorithm>
+#include <cctype>
 
 using json = nlohmann::json;
 
@@ -552,6 +554,85 @@ std::string NeteaseAPIManager::GetLyrics(const std::string& songId) {
     }
 
     return "";
+}
+
+// ═══════════════════════════════════════════════════════════
+// 为任意曲目取歌词（文档中的匿名明文路径）：
+//   数字 ID → /api/song/lyric
+//   本地文件 → /api/cloudsearch/pc 按 标题 + 歌手 匹配 → 取歌词
+// 全程匿名，不依赖 Cookie。结果按 key 缓存（含空结果）。
+// ═══════════════════════════════════════════════════════════
+static bool IsNumericId(const std::string& s) {
+    if (s.empty()) return false;
+    return std::all_of(s.begin(), s.end(), [](unsigned char c) { return std::isdigit(c); });
+}
+
+std::string NeteaseAPIManager::GetLyricsForTrack(const std::string& songId,
+                                                  const std::string& title,
+                                                  const std::string& artist) {
+    // 缓存 key：在线直接 id；本地用 标题|歌手
+    std::string key;
+    std::string numericId = songId;
+    if (IsNumericId(songId)) {
+        key = songId;
+    }
+    else {
+        std::string firstArtist = artist;
+        const size_t comma = firstArtist.find_first_of(",;/、&");
+        if (comma != std::string::npos) firstArtist = firstArtist.substr(0, comma);
+        key = (!title.empty() ? title : songId) + "|" + firstArtist;
+    }
+
+    {
+        std::lock_guard<std::mutex> lock(m_lyricCacheMtx);
+        auto it = m_lyricCache.find(key);
+        if (it != m_lyricCache.end()) return it->second;
+    }
+
+    std::string lyric;
+    try {
+        if (!IsNumericId(numericId)) {
+            // 匿名搜索（文档 3.1）：用 标题 + 歌手 拼关键词，取第一条最相近结果。
+            std::string keyword = title;
+            if (!artist.empty()) keyword += " " + artist;
+            if (keyword.empty()) keyword = songId;
+            auto songs = SearchSongs(keyword, 5);
+            if (!songs.empty()) {
+                // 优先匹配标题完全一致的结果，兼顾歌手相似度。
+                size_t best = 0;
+                int bestScore = -1;
+                for (size_t i = 0; i < songs.size(); ++i) {
+                    int score = 0;
+                    std::string name = songs[i].name;
+                    std::string lowName = name, lowTitle = title;
+                    std::transform(lowName.begin(), lowName.end(), lowName.begin(),
+                        [](unsigned char c) { return (char)std::tolower(c); });
+                    std::transform(lowTitle.begin(), lowTitle.end(), lowTitle.begin(),
+                        [](unsigned char c) { return (char)std::tolower(c); });
+                    if (!lowTitle.empty() && lowName.find(lowTitle) != std::string::npos) score += 10;
+                    std::string firstArtist = artist;
+                    const size_t comma = firstArtist.find_first_of(",;/、&");
+                    if (comma != std::string::npos) firstArtist = firstArtist.substr(0, comma);
+                    if (!songs[i].artists.empty() && !firstArtist.empty()
+                        && songs[i].artists[0].find(firstArtist) != std::string::npos) score += 5;
+                    if (score > bestScore) { bestScore = score; best = i; }
+                }
+                numericId = songs[best].id;
+            }
+        }
+        if (IsNumericId(numericId)) lyric = GetLyrics(numericId);
+    }
+    catch (const std::exception& e) {
+        OutputDebugStringA(("[NeteaseLyrics] failed for " + key + ": "
+            + std::string(e.what()) + "\n").c_str());
+    }
+    catch (...) {}
+
+    {
+        std::lock_guard<std::mutex> lock(m_lyricCacheMtx);
+        m_lyricCache[key] = lyric;
+    }
+    return lyric;
 }
 
 static bool HasError(const json& resp) {

@@ -4,6 +4,31 @@
 #include <string>
 #include <MusicSource.h>   // ★ 需要完整定义（AddSettings 调用）
 
+// 在线歌词开关的存取函数定义在 AppState.h（此处只前向声明，避免符号冲突）。
+bool GetEnableOnlineLyrics();
+void SetEnableOnlineLyrics(bool value);
+
+// 开关：用网易云匿名 API 替换当前曲目歌词。
+class SettingOnlineLyricsItem : public SettingItemBase {
+public:
+    void render() override {
+        bool value = GetEnableOnlineLyrics();
+        if (ImGui::Checkbox("用网易云匿名 API 获取歌词", &value)) {
+            SetEnableOnlineLyrics(value);
+            save();
+        }
+        ImGui::TextDisabled("  按标题/歌手匹配；拉不到则保留本地歌词");
+        ImGui::Separator();
+    }
+    void save() override {
+        ManageConfig::GetInstance().SetValue("enable_online_lyrics", GetEnableOnlineLyrics());
+        ManageConfig::GetInstance().Save();
+    }
+    void load() override {
+        SetEnableOnlineLyrics(ManageConfig::GetInstance().GetValue<bool>("enable_online_lyrics", true));
+    }
+};
+
 // ── 全局（非源）设置变量保持不变 ──
 static int         g_acrylic_opacity = 128;
 static std::string g_amllAddress = "ws://localhost:11144/";
@@ -32,8 +57,10 @@ SettingWindow::SettingWindow()
 
     // ── 通用 ──
     SettingCategory general("通用");
-    general.items.push_back(std::make_unique<SettingItemRadio>(
-        g_playmode, "play_mode", "播放来源", PlayModeOptions));
+    auto playModeItem = std::make_unique<SettingItemRadio>(
+        g_playmode, "play_mode", "播放来源", PlayModeOptions);
+    m_playModeItem = playModeItem.get();
+    general.items.push_back(std::move(playModeItem));
     general.items.push_back(std::make_unique<SettingItem<bool>>(
         g_enable_cache_limit, "enable_cache_limit", "开启缓存限制"));
     general.items.push_back(std::make_unique<SettingItem<int>>(
@@ -47,6 +74,7 @@ SettingWindow::SettingWindow()
     lyric.items.push_back(std::make_unique<SettingItem<bool>>(
         g_enable_lyric_translate_split, "enable_lyric_translate_split",
         "允许在连接 AMLL 后自动分割翻译\n中文歌建议关闭，英文歌保持开启"));
+    lyric.items.push_back(std::make_unique<SettingOnlineLyricsItem>());
     categories_.push_back(std::move(lyric));
 
     // ── 外观 ──
@@ -77,6 +105,19 @@ SettingWindow::SettingWindow()
 
     for (auto& catAll : categories_)
         for (auto& item : catAll.items) item->load();
+}
+
+void SettingWindow::RefreshMusicSources() {
+    if (!m_playModeItem) return;
+
+    std::vector<std::pair<std::string, std::string>> options;
+    for (const auto& descriptor : MusicSourceRegistry::GetInstance().GetDescriptors()) {
+        options.emplace_back(descriptor.displayName, descriptor.id);
+    }
+    if (options.empty()) {
+        options = { {"本地播放", "local"}, {"在线（网易云）", "online"} };
+    }
+    m_playModeItem->SetOptions(options);
 }
 
 // ═══════════════════════════════════════════════════════════

@@ -3,6 +3,7 @@
 #include <platform/platform.h>
 #include <string>
 #include <vector>
+#include <functional>
 #include <SettingItem.h>
 
 class SettingWindow;
@@ -44,6 +45,10 @@ namespace MainUI {
 
     // 渲染主函数
     void RenderFrame(int counter, SettingWindow& settings);
+
+    // 帧内扩展 UI 钩子（在 ImGui::Render() 之前调用）。
+    // 插件系统用它绘制权限弹窗；必须在帧内调用，帧外 OpenPopup 会访问空窗口栈。
+    extern std::function<void()> g_renderFrameOverlay;
 
     // 供主程序调用的 UI 操作
     void TriggerScrollToCurrent();

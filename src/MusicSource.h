@@ -1,4 +1,5 @@
 #pragma once
+#include <algorithm>
 #include <string>
 #include <vector>
 #include <memory>
@@ -85,6 +86,15 @@ public:
     // ★ 推荐接口：带显示名
     void Register(const SourceDescriptor& d) {
         descriptors_.push_back(d);
+    }
+
+    bool Unregister(const std::string& id) {
+        const auto before = descriptors_.size();
+        descriptors_.erase(
+            std::remove_if(descriptors_.begin(), descriptors_.end(),
+                [&id](const SourceDescriptor& d) { return d.id == id; }),
+            descriptors_.end());
+        return descriptors_.size() != before;
     }
 
     std::unique_ptr<IMusicSource> Create(const std::string& id) {

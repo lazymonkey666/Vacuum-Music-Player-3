@@ -5,6 +5,7 @@
 // ═══════════════════════════════════════════════════════════
 #include <platform/platform.h>
 
+#include <algorithm>
 #include <cstdint>
 #include <functional>
 #include <map>
@@ -82,6 +83,18 @@ public:
     void Register(const PlaybackBackendDescriptor& d) {
         std::lock_guard<std::mutex> lock(mtx_);
         descriptors_.push_back(d);
+    }
+
+    // 插件卸载时使用；已创建的实例必须先由 ShutdownAll() 释放。
+    bool Unregister(const std::string& id) {
+        std::lock_guard<std::mutex> lock(mtx_);
+        if (instances_.count(id) != 0) return false;
+        const auto before = descriptors_.size();
+        descriptors_.erase(
+            std::remove_if(descriptors_.begin(), descriptors_.end(),
+                [&id](const PlaybackBackendDescriptor& d) { return d.id == id; }),
+            descriptors_.end());
+        return descriptors_.size() != before;
     }
 
     const std::vector<PlaybackBackendDescriptor>& GetDescriptors() const {
