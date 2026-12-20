@@ -9,40 +9,71 @@ on:
         required: true
         default: 'Release'
         type: choice
-        options:
-          - Debug
-          - Release
-          - RelWithDebInfo
-          - MinSizeRel
+        options: [Debug, Release, RelWithDebInfo, MinSizeRel]
       build_deb:
-        description: '是否额外生成 .deb（要求 build_type=Release）'
+        description: '是否额外生成 .deb'
+        required: true
+        default: false
+        type: boolean
+      publish_release:
+        description: '编译后是否发布 Pre-release（自动生成报告）'
         required: true
         default: false
         type: boolean
 
+# 必须声明 contents: write，否则发布 Release 时 GitHub 会拒绝
+permissions:
+  contents: write
+
 jobs:
   build:
-    name: Ubuntu Build
-    runs-on: ubuntu-22.04
+    name: Build on ${{ matrix.arch }}
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: x86_64
+            runner: ubuntu-22.04
+          - arch: arm64
+            runner: ubuntu-22.04-arm
 
     steps:
       - name: 检出代码（含子模块）
         uses: actions/checkout@v4
         with:
           submodules: recursive
-          fetch-depth: 0
+          fetch-depth: 0 # 为了获取 git hash 和完整历史
 
-      # --- 缓存 ccache（放前面准备好目录） ---
+      # --- 1. 自动生成带 CI 标记的唯一版本号 ---
+      - name: 生成 CI 版本号
+        id: version
+        run: |
+          if [ -f ver.config ]; then
+            MAJOR=$(grep '^MAJOR=' ver.config | cut -d'=' -f2)
+            MONTH=$(grep '^LAST_MONTH=' ver.config | cut -d'=' -f2)
+            BUILD=$(grep '^BUILD_COUNT=' ver.config | cut -d'=' -f2)
+            if [ "$BUILD" -gt 0 ]; then BUILD=$((BUILD - 1)); fi
+            YEAR=$(date +%y)
+            BASE_VER="${MAJOR}.${YEAR}.${MONTH}.${BUILD}"
+          else
+            BASE_VER="0.0.0.0"
+          fi
+          
+          GIT_HASH=$(git rev-parse --short HEAD)
+          FINAL_VER="${BASE_VER}-${GIT_HASH}"
+          echo "APP_VER=${FINAL_VER}" >> $GITHUB_OUTPUT
+          echo "最终 CI 版本号: ${FINAL_VER}"
+
+      # --- 2. 缓存配置（强制按架构隔离） ---
       - name: 缓存 ccache
         uses: actions/cache@v4
         with:
           path: ~/.cache/ccache
-          key: ccache-${{ runner.os }}-${{ inputs.build_type }}-${{ hashFiles('**/CMakeLists.txt', '**/*.cmake', 'src/**/*.cpp', 'src/**/*.h') }}
+          key: ccache-${{ matrix.arch }}-${{ inputs.build_type }}-${{ hashFiles('**/CMakeLists.txt', 'src/**/*.cpp', 'src/**/*.h') }}
           restore-keys: |
-            ccache-${{ runner.os }}-${{ inputs.build_type }}-
-            ccache-${{ runner.os }}-
+            ccache-${{ matrix.arch }}-${{ inputs.build_type }}-
 
-      # --- 缓存 noson 安装结果 ---
       - name: 缓存 noson
         id: noson-cache
         uses: actions/cache@v4
@@ -51,9 +82,9 @@ jobs:
             /usr/local/lib/libnoson*
             /usr/local/include/noson
             /usr/local/lib/pkgconfig/noson.pc
-          key: noson-${{ runner.os }}-ubuntu22.04-cmake-v1
+          key: noson-${{ matrix.arch }}-cmake-v1
 
-      # --- 安装系统依赖 ---
+      # --- 3. 安装依赖（按架构隔离） ---
       - name: 安装系统依赖（带缓存）
         uses: awalsh128/cache-apt-pkgs-action@v2.0.0
         with:
@@ -64,70 +95,123 @@ jobs:
             libasound2-dev zlib1g-dev libtag1-dev libglfw3-dev libdbus-1-dev
             libxml2-dev libtinyxml2-dev libflac-dev libvorbis-dev
             libsndfile1-dev libicu-dev libxslt1-dev libpulse-dev
-          version: 1.0
+          version: 1.0-${{ matrix.arch }}
             
-      # --- 构建并安装 GLFW 3.4 (必须关闭 Wayland) ---
-      - name: 构建并安装 GLFW 3.4
+      # --- 4. 编译依赖库 ---
+      - name: 构建并安装 GLFW 3.4 (关闭 Wayland)
         run: |
           git clone --depth 1 -b 3.4 https://github.com/glfw/glfw.git /tmp/glfw-src
           cd /tmp/glfw-src
           cmake -B build -G Ninja \
-            -DGLFW_BUILD_DOCS=OFF \
-            -DGLFW_BUILD_TESTS=OFF \
-            -DGLFW_BUILD_EXAMPLES=OFF \
-            -DGLFW_BUILD_WAYLAND=OFF \
-            -DGLFW_BUILD_X11=ON \
+            -DGLFW_BUILD_DOCS=OFF -DGLFW_BUILD_TESTS=OFF -DGLFW_BUILD_EXAMPLES=OFF \
+            -DGLFW_BUILD_WAYLAND=OFF -DGLFW_BUILD_X11=ON \
             -DCMAKE_INSTALL_PREFIX=/usr/local
           cmake --build build -j"$(nproc)"
           sudo cmake --install build
           sudo ldconfig
 
-      # --- 构建并安装 noson ---
       - name: 构建并安装 noson
         if: steps.noson-cache.outputs.cache-hit != 'true'
         run: |
           git clone --depth 1 https://github.com/janbar/noson.git /tmp/noson-src
           cd /tmp/noson-src
           mkdir build && cd build
-          cmake -DCMAKE_BUILD_TYPE=Release \
-                -DCMAKE_INSTALL_PREFIX=/usr/local \
-                ..
+          cmake -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/usr/local ..
           make -j"$(nproc)"
           sudo make install
           sudo ldconfig
 
-      # --- 配置你的项目 ---
+      # --- 5. 配置与编译 ---
       - name: 配置 CMake
         run: |
           cmake -B build -G Ninja \
             -DCMAKE_BUILD_TYPE=${{ inputs.build_type }} \
             -DBUILD_DEB=${{ inputs.build_deb && 'ON' || 'OFF' }} \
-            -DCMAKE_CXX_COMPILER_LAUNCHER=ccache
+            -DCMAKE_CXX_COMPILER_LAUNCHER=ccache \
+            -DAPP_VERSION_STRING="${{ steps.version.outputs.APP_VER }}"
             
-      # --- 编译主程序 ---
       - name: 编译
         run: cmake --build build -j"$(nproc)"
 
-      # --- 触发打包（如果不跑这一步，根本不会生成 .deb） ---
       - name: 生成 .deb 安装包
         if: ${{ inputs.build_deb == true }}
         run: |
           cd build
           cmake --build . --target deb
 
-      # --- 上传可执行文件 ---
+      # --- 6. 整理产物并重命名（关键修复步骤） ---
+      - name: 整理并重命名产物（移除目录结构）
+        run: |
+          mkdir -p dist
+          APP_VER="${{ steps.version.outputs.APP_VER }}"
+          ARCH="${{ matrix.arch }}"
+          
+          # 处理可执行文件
+          BIN_PATH=$(find build -type f -name "Vacuum_Music_Player_CMAKE" | head -n 1)
+          if [ -n "$BIN_PATH" ]; then
+            mv "$BIN_PATH" "dist/Vacuum_Music_Player-${APP_VER}-linux-${ARCH}"
+            chmod +x "dist/Vacuum_Music_Player-${APP_VER}-linux-${ARCH}"
+          else
+            echo "错误: 找不到编译出的可执行文件"
+            exit 1
+          fi
+          
+          # 处理 .deb 文件
+          if [ "${{ inputs.build_deb }}" = "true" ]; then
+            DEB_PATH=$(find build -type f -name "*.deb" | head -n 1)
+            if [ -n "$DEB_PATH" ]; then
+              mv "$DEB_PATH" "dist/vacuum-music-player_${APP_VER}_linux_${ARCH}.deb"
+            else
+              echo "错误: 勾选了生成 deb，但找不到 .deb 文件"
+              exit 1
+            fi
+          fi
+          
+          echo "整理完毕，当前产物列表："
+          ls -lh dist/
+
+      # --- 7. 上传产物（只上传 dist 目录下的扁平文件） ---
       - name: 上传可执行文件
         uses: actions/upload-artifact@v4
         with:
-          name: Vacuum_Music_Player_${{ inputs.build_type }}
-          path: build/bin/Vacuum_Music_Player_CMAKE
+          name: vacuum-music-player-bin-${{ matrix.arch }}
+          path: dist/Vacuum_Music_Player-*
           if-no-files-found: error
 
-      # --- 上传 .deb 安装包（直接通配符全目录搜） ---
       - name: 上传 .deb 安装包
         if: ${{ inputs.build_deb == true }}
         uses: actions/upload-artifact@v4
         with:
-          name: vacuum-music-player-deb
-          path: '**/*.deb'
+          name: vacuum-music-player-deb-${{ matrix.arch }}
+          path: dist/*.deb
           if-no-files-found: error
+
+  # ==========================================
+  # 🚀 发布 Job：仅在勾选 publish_release 时运行
+  # ==========================================
+  release:
+    name: Publish Pre-release
+    needs: build
+    runs-on: ubuntu-latest
+    if: inputs.publish_release == true
+    
+    steps:
+      - name: 下载所有编译产物
+        uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+          merge-multiple: true
+
+      - name: 生成包含时间的标签
+        id: date
+        run: echo "tag=$(date +'%Y%m%d-%H%M')-build" >> $GITHUB_OUTPUT
+
+      - name: 发布 Pre-release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ steps.date.outputs.tag }}
+          name: Build ${{ steps.date.outputs.tag }}
+          generate_release_notes: true
+          prerelease: true
+          # 因为已经重命名了文件，所以这里直接上传下载下来的扁平文件即可，不会互相覆盖
+          files: artifacts/*
